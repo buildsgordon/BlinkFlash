@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blink Study</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --fg:#e6edf3; --dim:#8b949e;
+          --ok:#3fb950; --warn:#d29922; --bad:#f85149; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { padding:14px 20px; display:flex; align-items:center; gap:14px;
+           border-bottom:1px solid #30363d; position:sticky; top:0;
+           background:var(--bg); z-index:2; }
+  header h1 { font-size:17px; margin:0; font-weight:600; }
+  #banner { flex:1; text-align:center; font-weight:600; padding:6px 12px;
+            border-radius:6px; background:#21262d; color:var(--dim); }
+  #banner.ok  { background:rgba(63,185,80,.15); color:var(--ok); }
+  #banner.bad { background:rgba(248,81,73,.15); color:var(--bad); }
+  main { display:grid; grid-template-columns: minmax(280px,1fr) 380px;
+         gap:16px; padding:16px 20px; }
+  .card { background:var(--card); border:1px solid #30363d;
+          border-radius:8px; padding:14px 16px; margin-bottom:16px; }
+  .card h2 { margin:0 0 10px; font-size:12px; text-transform:uppercase;
+             letter-spacing:.08em; color:var(--dim); }
+  video, img.stream { width:100%; border-radius:6px; background:#000;
+                      display:block; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr));
+          gap:10px; }
+  .stat .v { font-size:22px; font-weight:700; }
+  .stat .l { font-size:11px; color:var(--dim); text-transform:uppercase;
+             letter-spacing:.05em; }
+  .good { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  ul { margin:0; padding-left:18px; }
+  li { margin:3px 0; word-break:break-all; }
+  .err { color:var(--bad); font-size:12px; white-space:pre-wrap; }
+  .dim { color:var(--dim); }
+  code { background:#21262d; padding:1px 5px; border-radius:4px; font-size:12px; }
+  #clock { color:var(--dim); font-size:12px; }
+  button { background:#21262d; color:var(--fg); border:1px solid #30363d;
+           border-radius:6px; padding:6px 14px; cursor:pointer; font-size:13px; }
+  button:hover { background:#30363d; }
+  button.danger { border-color:var(--bad); color:var(--bad); }
+  .setgrid { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; }
+  .setgrid label { display:block; font-size:11px; color:var(--dim);
+                   text-transform:uppercase; letter-spacing:.05em; margin-bottom:3px; }
+  .setgrid input[type=number] { width:100%; background:#0d1117; color:var(--fg);
+           border:1px solid #30363d; border-radius:6px; padding:6px 8px; font-size:14px; }
+  .setgrid .wide { grid-column:1 / -1; }
+  .setgrid .check { display:flex; align-items:center; gap:8px;
+                    font-size:13px; text-transform:none; letter-spacing:0;
+                    color:var(--fg); }
+  #saveMsg { font-size:12px; margin-top:8px; min-height:16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Blink Study</h1>
+  <div id="banner">connecting…</div>
+  <button id="pauseBtn">Pause</button>
+  <button id="stopBtn" class="danger">Stop app</button>
+  <span id="clock"></span>
+</header>
+<main>
+  <section class="card">
+    <h2>Camera — verify position &amp; lens
+      <label class="dim" style="float:right;font-weight:400;text-transform:none"
+             id="dbgWrap">
+        <input type="checkbox" id="dbg"> show model input
+      </label>
+    </h2>
+    <img class="stream" id="vid" src="/stream" alt="live feed">
+    <p class="dim" id="caminfo"></p>
+  </section>
+  <section>
+    <div class="card">
+      <h2>Live stats</h2>
+      <div class="grid">
+        <div class="stat"><div class="v" id="s-blinks">–</div><div class="l">blinks total</div></div>
+        <div class="stat"><div class="v" id="s-rate">–</div><div class="l">blinks / min</div></div>
+        <div class="stat"><div class="v" id="s-ear">–</div><div class="l">ear now</div></div>
+        <div class="stat"><div class="v" id="s-face">–</div><div class="l">face</div></div>
+        <div class="stat"><div class="v" id="s-fps">–</div><div class="l">proc fps</div></div>
+        <div class="stat"><div class="v" id="s-uptime">–</div><div class="l">uptime</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Study status</h2>
+      <div class="grid">
+        <div class="stat"><div class="v" id="s-paused">–</div><div class="l">cues</div></div>
+        <div class="stat"><div class="v" id="s-ticks">–</div><div class="l">ticks / 90 s</div></div>
+        <div class="stat"><div class="v" id="s-interval">–</div><div class="l">interval</div></div>
+        <div class="stat"><div class="v" id="s-stateage">–</div><div class="l">state age (s)</div></div>
+      </div>
+      <div id="apperrs" class="err" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h2>Settings</h2>
+      <div class="setgrid">
+        <div><label>Fade in (ms)</label><input type="number" id="fade_in_ms" step="any" min="0"></div>
+        <div><label>Hold (ms)</label><input type="number" id="hold_ms" step="any" min="0"></div>
+        <div><label>Fade out (ms)</label><input type="number" id="fade_out_ms" step="any" min="0"></div>
+        <div><label>Blink interval (s)</label><input type="number" id="interval_s" step="any" min="0"></div>
+        <div><label>Mega every min (min)</label><input type="number" id="mega_min_min" step="any" min="0"></div>
+        <div><label>Mega every max (min)</label><input type="number" id="mega_max_min" step="any" min="0"></div>
+        <div class="wide"><label>Mega duration (s)</label><input type="number" id="mega_duration_s" step="any" min="0" style="width:49%"></div>
+        <div class="wide check"><input type="checkbox" id="camera_enabled"><label for="camera_enabled" style="margin:0;text-transform:none;letter-spacing:0;color:var(--fg)">Camera / blink detection enabled</label></div>
+      </div>
+      <div style="margin-top:12px">
+        <button id="saveBtn">Save settings</button>
+        <span id="saveMsg" class="dim"></span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Problems &amp; errors</h2>
+      <ul id="problems"></ul>
+      <ul id="errors" class="err"></ul>
+    </div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function ago(s){ if(s==null) return "—"; if(s<60) return s+"s"; if(s<3600) return Math.floor(s/60)+"m"; return Math.floor(s/3600)+"h"; }
+function uptime(s){ if(s<60) return s+"s"; if(s<3600) return Math.floor(s/60)+"m "+(s%60)+"s"; return Math.floor(s/3600)+"h "+Math.floor((s%3600)/60)+"m"; }
+
+// ---- settings ---------------------------------------------------------
+const FIELDS = ["fade_in_ms","hold_ms","fade_out_ms","interval_s",
+                "mega_min_min","mega_max_min","mega_duration_s","camera_enabled"];
+async function loadConfig(){
+  try{
+    const d = await (await fetch("/config", {cache:"no-store"})).json();
+    for(const k of FIELDS){
+      const el = $(k);
+      if(!el) continue;
+      if(el.type === "checkbox") el.checked = !!d[k];
+      else el.value = d[k];
+    }
+  }catch(e){}
+}
+$("saveBtn").addEventListener("click", async () => {
+  const body = {};
+  for(const k of FIELDS){
+    const el = $(k);
+    body[k] = el.type === "checkbox" ? el.checked : Number(el.value);
+  }
+  const r = await fetch("/api/settings", {method:"POST",
+    headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const d = await r.json();
+  $("saveMsg").textContent = d.ok ? "saved ✓" : ("error: " + (d.error||"?"));
+  $("saveMsg").className = d.ok ? "good" : "bad";
+  setTimeout(()=>{$("saveMsg").textContent="";}, 3000);
+});
+
+// ---- controls ---------------------------------------------------------
+let paused = false;
+$("pauseBtn").addEventListener("click", async () => {
+  const r = await fetch("/api/pause", {method:"POST"});
+  const d = await r.json();
+  paused = !!d.paused;
+  $("pauseBtn").textContent = paused ? "Resume" : "Pause";
+});
+$("stopBtn").addEventListener("click", async () => {
+  if(!confirm("Stop the blink study app entirely?")) return;
+  await fetch("/api/stop", {method:"POST"});
+  document.body.innerHTML = "<p style='padding:2em'>App stopped — you can close this tab.</p>";
+});
+document.getElementById("dbg").addEventListener("change", e => {
+  document.getElementById("vid").src = e.target.checked ? "/stream_debug" : "/stream";
+});
+
+// ---- polling ----------------------------------------------------------
+async function poll(){
+  try{
+    const r = await fetch("/status", {cache:"no-store"});
+    const d = await r.json();
+    const b = $("banner");
+    if(d.ok){ b.textContent = "ALL SYSTEMS GO"; b.className="ok"; }
+    else { b.textContent = "PROBLEM: " + d.problems.join(" · "); b.className="bad"; }
+    $("clock").textContent = d.time;
+    $("s-blinks").textContent = d.blinks.total;
+    $("s-rate").textContent = d.blinks.per_min_60s;
+    $("s-ear").textContent = d.face.ear;
+    const f = $("s-face"); f.textContent = d.face.detected ? "yes" : "NO";
+    f.className = "v " + (d.camera.enabled && d.face.detected ? "good" : "bad");
+    $("s-fps").textContent = d.capture.proc_fps;
+    $("s-uptime").textContent = uptime(d.uptime_s) + (d.study.locked ? " · LOCKED" : "");
+    $("caminfo").innerHTML = (d.study.locked ? "WORKSTATION LOCKED — capture paused · " : "") +
+      (d.camera.enabled
+        ? (d.camera.open
+          ? `cam #${d.camera.index} · ${d.camera.width}×${d.camera.height} · target ${d.camera.target_fps} fps`
+          : "camera enabled but not open")
+        : "camera disabled in settings");
+    if(d.camera.enabled) $("dbgWrap").style.display = "";
+    else $("dbgWrap").style.display = "none";
+    const p = $("s-paused");
+    p.textContent = d.study.paused ? "PAUSED" : "running";
+    p.className = "v " + (d.study.paused ? "warn" : "good");
+    paused = !!d.study.manual_pause;
+    $("pauseBtn").textContent = paused ? "Resume" : "Pause";
+    $("s-ticks").textContent = d.study.ticks_90s;
+    $("s-interval").textContent = d.study.interval_s + " s";
+    $("s-stateage").textContent = d.study.state_file_age_s ?? "—";
+    $("apperrs").textContent = (d.study.app_errors||[]).join("\n");
+    $("problems").innerHTML = d.problems.map(p=>`<li class="bad">${p}</li>`).join("");
+    $("errors").innerHTML = d.errors.map(e=>`<li>${e}</li>`).join("");
+  }catch(e){
+    $("banner").textContent = "blink.py unreachable"; $("banner").className="bad";
+  }
+}
+loadConfig();
+poll(); setInterval(poll, 2000);
+</script>
+</body>
+</html>
